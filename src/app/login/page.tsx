@@ -9,9 +9,9 @@ export default async function LoginPage({
 }) {
   const sp = await searchParams;
 
-  // すでにログインしていれば素通しする
+  // すでにログインしていれば素通しする。行き先はトップ（/）が決める（home-path.ts。自分の予定の月など）
   const session = await getVerifiedAnySession();
-  if (session) redirect(session.tenantId === null ? "/team" : "/calendar");
+  if (session) redirect("/");
 
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center p-6">
