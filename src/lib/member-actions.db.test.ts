@@ -374,7 +374,7 @@ describe("部署なしの人・退職・パスワード", () => {
     });
 
     jar.clear();
-    expect(await redirectOf(() => login(form({ email: NEW, password: PASSWORD })))).toBe("/team");
+    expect(await redirectOf(() => login(form({ email: NEW, password: PASSWORD })))).toBe("/team?view=month");
     const memberJar = new Map(jar);
 
     await loginAs(ADMIN, shopA.tenantId);

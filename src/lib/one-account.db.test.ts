@@ -109,8 +109,8 @@ describe("兼任の人のログイン", () => {
       { tenantId: shopB.tenantId, role: "staff", staffId: shopB.staffB.id },
     ]);
 
-    // 最初の担当部署（A）を開く。A ではオーナーなのでカレンダーへ
-    expect(await loginAs(BOTH)).toBe("/calendar");
+    // 最初の担当部署（A）を開く。A ではオーナーだが予約担当でもあるので自分の予定の月へ
+    expect(await loginAs(BOTH)).toBe("/my-schedule?view=month");
     expect(await requireSession()).toMatchObject({
       tenantId: shopA.tenantId,
       role: "owner",
@@ -125,7 +125,7 @@ describe("兼任の人のログイン", () => {
     });
 
     // 次のログインでは、最後に選んでいた B を開く（B ではスタッフなので自分の予定へ）
-    expect(await loginAs(BOTH)).toBe("/my-schedule");
+    expect(await loginAs(BOTH)).toBe("/my-schedule?view=month");
     expect((await requireSession()).tenantId).toBe(shopB.tenantId);
   });
 

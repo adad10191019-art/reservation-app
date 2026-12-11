@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { pickLoginTenant, resolveMemberSession } from "./account-access";
+import { homePath } from "./home-path";
 import {
   FIRST_PASSWORD_PATH,
   endSession,
@@ -72,13 +73,14 @@ export async function login(formData: FormData) {
   if (member) {
     await recordSuccess(email);
     await startSession(buildSession(member));
-    redirect(user.mustChangePassword ? FIRST_PASSWORD_PATH : "/team");
+    redirect(user.mustChangePassword ? FIRST_PASSWORD_PATH : homePath({ tenantId: null, staffId: null, hasEmployee: true }));
   }
 
   // 全社管理者は部署を選ばずに始め、全体スケジュールに着地させる（部署はサイドバーで選ぶ）
   if (await startCompanySession(user)) {
     await recordSuccess(email);
-    redirect(user.mustChangePassword ? FIRST_PASSWORD_PATH : "/team");
+    const hasEmployee = user.employee?.isActive === true;
+    redirect(user.mustChangePassword ? FIRST_PASSWORD_PATH : homePath({ tenantId: null, staffId: null, hasEmployee }));
   }
 
   const tenantId = pickLoginTenant(user, []);
@@ -91,12 +93,9 @@ export async function login(formData: FormData) {
 
   if (user.mustChangePassword) redirect(FIRST_PASSWORD_PATH);
 
-  // スタッフは、まず自分の予定が見える画面に着地させる。
-  // 全員分の予約が並ぶカレンダーは「必要なときに見る」もので、
-  // 毎回そこへ着地させると自分の分を探す手間が生まれる。
-  // オーナー・group_admin は全員を把握する必要があるので、これまで通りカレンダーへ。
+  // 自分の予定がある人（その部署のスタッフ本人）は、オーナーも含めて自分の予定の月へ（home-path.ts）
   const membership = user.memberships.find((m) => m.tenantId === tenantId);
-  redirect(membership?.role === "staff" && membership.staffId ? "/my-schedule" : "/calendar");
+  redirect(homePath({ tenantId, staffId: membership?.staffId ?? null, hasEmployee: user.employeeId !== null }));
 }
 
 export async function logout() {

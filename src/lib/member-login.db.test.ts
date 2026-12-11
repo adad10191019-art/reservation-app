@@ -131,7 +131,7 @@ describe("部署なしの人の登録", () => {
     expect(await firstError({ newPassword: PASSWORD, confirmPassword: "other-password" })).toContain("一致しません");
 
     expect(await redirectOf(() => setFirstPassword(form({ newPassword: PASSWORD, confirmPassword: PASSWORD })))).toBe(
-      "/team",
+      "/team?view=month",
     );
     const session = await requireTeamSession();
     expect(session).toMatchObject({ role: "member", tenantId: null, name: e.name });
@@ -140,7 +140,7 @@ describe("部署なしの人の登録", () => {
     // 変えたあとは、新しいパスワードでだけ入れる
     jar.clear();
     expect(await redirectOf(() => login(form({ email: EMAIL, password: EMAIL })))).toContain("error=");
-    expect(await redirectOf(() => login(form({ email: EMAIL, password: PASSWORD })))).toBe("/team");
+    expect(await redirectOf(() => login(form({ email: EMAIL, password: PASSWORD })))).toBe("/team?view=month");
   });
 
   it("退職にすると、ログイン中でも入れなくなり、ログインもできない", async () => {

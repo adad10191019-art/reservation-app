@@ -13,6 +13,7 @@
  */
 import { redirect } from "next/navigation";
 import { FIRST_PASSWORD_PATH, requireSessionForFirstPassword, requireTeamSession } from "./auth";
+import { homePath } from "./home-path";
 import { hashPassword, verifyPassword } from "./password";
 import { prisma } from "./prisma";
 
@@ -92,5 +93,5 @@ export async function setFirstPassword(formData: FormData) {
     data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
   });
 
-  redirect(session.tenantId === null ? "/team" : session.staffId && session.role === "staff" ? "/my-schedule" : "/calendar");
+  redirect(homePath({ ...session, hasEmployee: user.employeeId !== null }));
 }

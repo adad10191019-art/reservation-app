@@ -1,11 +1,16 @@
 import { redirect } from "next/navigation";
 import { getVerifiedAnySession } from "@/lib/auth";
+import { homePath } from "@/lib/home-path";
+import { prisma } from "@/lib/prisma";
 
 export default async function Home() {
   const session = await getVerifiedAnySession();
-  // 社員（部署に属さない人）が使えるのは「全体スケジュール」だけ
-  if (session && session.tenantId === null) redirect("/team");
   // ログインしていない場合は /calendar 側のログイン画面へのリダイレクトに任せる
-  const staffOnly = session && session.role !== "owner" && session.staffId;
-  redirect(staffOnly ? "/my-schedule" : "/calendar");
+  if (!session) redirect("/calendar");
+  redirect(homePath({ ...session, hasEmployee: await hasActiveEmployee(session.userId) }));
+}
+
+async function hasActiveEmployee(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { employee: { select: { isActive: true } } } });
+  return user?.employee?.isActive === true;
 }
