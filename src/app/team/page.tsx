@@ -21,7 +21,7 @@ import { findBrokenGoogleEmployeeIds } from "@/lib/google-calendar";
 import { prisma } from "@/lib/prisma";
 import { getTenant } from "@/lib/schedule";
 import { monthWeeks, parseView, viewDates } from "@/lib/schedule-range";
-import { getTeamDays, getTeamViewer } from "@/lib/team";
+import { getTeamDays, getTeamViewer, getVisibleEmployeeIds } from "@/lib/team";
 import { EntryEditor } from "@/components/entry-editor";
 import { type EditTarget, googleEditTarget } from "@/lib/entry-edit";
 import {
@@ -61,7 +61,7 @@ export default async function TeamPage({
 
   const session = await requireTeamSession();
   // 社員（部署に属さない人）には部署が無いので、見出しは「全社」にする
-  const [tenant, viewer, employees] = await Promise.all([
+  const [tenant, viewer, allEmployees] = await Promise.all([
     session.tenantId ? getTenant(session.tenantId) : { name: "全社" },
     getTeamViewer(session),
     prisma.employee.findMany({
@@ -70,6 +70,9 @@ export default async function TeamPage({
       select: { id: true, name: true },
     }),
   ]);
+  // 全社管理者以外は、自分と同じ部署の人だけ（ほかの部署の人は列ごと出さない。team-visibility.ts）
+  const visible = await getVisibleEmployeeIds(session, viewer);
+  const employees = visible ? allEmployees.filter((e) => visible.has(e.id)) : allEmployees;
 
   // 週・月で見る人。指定が無い・いない人なら自分、自分が名簿にいなければ名簿の先頭
   const person =
@@ -90,7 +93,7 @@ export default async function TeamPage({
   const dates = viewDates(view, date);
   const byDate =
     view === "day" || person
-      ? await getTeamDays(dates, viewer, person ?? undefined)
+      ? await getTeamDays(dates, viewer, person ?? undefined, visible)
       : new Map<string, TeamColumn[]>();
   // 自分の Google の予定を、ここから直せるか（書き換えの許可をもらえているか）
   const googleCanEdit = viewer.employeeId

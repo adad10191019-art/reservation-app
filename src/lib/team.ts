@@ -8,6 +8,7 @@ import { getGoogleEventsForTeam } from "./google-calendar-cache";
 import { prisma } from "./prisma";
 import type { AnySession } from "./session";
 import { type TeamColumn, type TeamViewer, buildTeamColumns } from "./team-view";
+import { computeVisibleEmployeeIds } from "./team-visibility";
 
 /** ログインしている人が、名簿のどの社員か */
 export async function getTeamViewer(session: AnySession): Promise<TeamViewer> {
@@ -28,6 +29,37 @@ export async function getTeamViewer(session: AnySession): Promise<TeamViewer> {
 }
 
 /**
+ * 全体スケジュールで列を見せてよい名簿の人（null は全員）。決まりは team-visibility.ts。
+ * 部署は今選んでいる部署ではなく、担当している部署すべてで見る（兼任の人が切り替えるたびに顔ぶれが変わらないように）。
+ */
+export async function getVisibleEmployeeIds(session: AnySession, viewer: TeamViewer): Promise<Set<string> | null> {
+  if (viewer.isAdmin) return null;
+  const myTenantIds = (
+    await prisma.membership.findMany({ where: { userId: session.userId }, select: { tenantId: true } })
+  ).map((m) => m.tenantId);
+  if (myTenantIds.length === 0) {
+    return computeVisibleEmployeeIds({ ...viewer, selfEmployeeId: viewer.employeeId, myTenantIds, staffs: [], memberships: [] });
+  }
+  const [staffs, memberships] = await Promise.all([
+    prisma.staff.findMany({
+      where: { tenantId: { in: myTenantIds }, isActive: true },
+      select: { tenantId: true, employeeId: true },
+    }),
+    prisma.membership.findMany({
+      where: { tenantId: { in: myTenantIds } },
+      select: { tenantId: true, user: { select: { employeeId: true } } },
+    }),
+  ]);
+  return computeVisibleEmployeeIds({
+    isAdmin: false,
+    selfEmployeeId: viewer.employeeId,
+    myTenantIds,
+    staffs,
+    memberships: memberships.map((m) => ({ tenantId: m.tenantId, employeeId: m.user.employeeId })),
+  });
+}
+
+/**
  * 何日分かの全体スケジュールを、日付 → 1人1列 の形で返す。
  * 週・月の表示は1人分だけを見るので、onlyEmployeeId でその人に絞る（全員並べるのは1日表示だけ）。
  */
@@ -35,9 +67,13 @@ export async function getTeamDays(
   dates: string[],
   viewer: TeamViewer,
   onlyEmployeeId?: string,
+  /** 見せてよい名簿の人（getVisibleEmployeeIds。null は全員） */
+  visible: Set<string> | null = null,
 ): Promise<Map<string, TeamColumn[]>> {
+  if (onlyEmployeeId && visible && !visible.has(onlyEmployeeId)) return new Map(dates.map((d) => [d, []]));
+  const idFilter = onlyEmployeeId ? { id: onlyEmployeeId } : visible ? { id: { in: [...visible] } } : {};
   const employees = await prisma.employee.findMany({
-    where: { isActive: true, ...(onlyEmployeeId ? { id: onlyEmployeeId } : {}) },
+    where: { isActive: true, ...idFilter },
     orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true },
   });
