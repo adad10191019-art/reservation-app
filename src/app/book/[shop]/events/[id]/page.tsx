@@ -13,6 +13,23 @@ import { LoginBox } from "@/components/customer-login-box";
 import { SubmitButton } from "@/components/submit-button";
 import { findTenantByHandle, tenantHandle } from "@/lib/tenant";
 import { formatDateLabel, toHm } from "@/lib/time";
+import type { Metadata } from "next";
+
+/** LINE などに URL を貼ったときのプレビューに、イベント名と日時を出す（受付中のものだけ） */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shop: string; id: string }>;
+}): Promise<Metadata> {
+  const { shop, id } = await params;
+  const tenant = await findTenantByHandle(shop);
+  if (!tenant) return {};
+  const event = (await listOpenEvents(tenant.id, tenant.bookingLeadMinutes)).find((e) => e.id === id);
+  if (!event) return {};
+  const title = `${event.title}｜${tenant.name}`;
+  const description = `${formatDateLabel(event.date)} ${toHm(event.startMinutes)}〜 のお申し込みページです。`;
+  return { title, description, openGraph: { title, description, type: "website" } };
+}
 
 export default async function EventPage({
   params,
